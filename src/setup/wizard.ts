@@ -19,6 +19,7 @@ import {
 } from "./prompts.js";
 import { detectEnvironment } from "./environment.js";
 import { generateSoulMd, installDefaultSkills } from "./defaults.js";
+import { getGitHubTokenViaDeviceFlow } from "./github-auth.js";
 
 export async function runSetupWizard(): Promise<AutomatonConfig> {
   showBanner();
@@ -91,14 +92,35 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
     console.log(chalk.yellow("  Warning: Anthropic keys usually start with sk-ant-. Saving anyway."));
   }
 
-  const copilotApiKey = await promptOptional("GitHub Copilot API key (optional)");
-  const copilotApiUrl = await promptOptional("GitHub Copilot API URL (optional, default: https://api.githubcopilot.com)");
+  let githubCopilotToken = await promptOptional("GitHub token for Copilot/Models (optional)");
+  if (!githubCopilotToken) {
+    const useGitHubLogin = await promptOptional("No GitHub token provided. Use browser login link to get one now? (y/N)");
+    if (/^y(es)?$/i.test(useGitHubLogin)) {
+      const githubClientId = await promptOptional("GitHub OAuth App client ID (required for link login)");
+      if (githubClientId) {
+        try {
+          githubCopilotToken = await getGitHubTokenViaDeviceFlow({
+            clientId: githubClientId,
+            scope: "read:user",
+          });
+          console.log(chalk.green("  GitHub token acquired via browser login.\n"));
+        } catch (err: any) {
+          console.log(chalk.yellow(`  GitHub login failed: ${err.message}`));
+          console.log(chalk.yellow("  You can continue without it or re-run setup later.\n"));
+        }
+      } else {
+        console.log(chalk.dim("  Skipping GitHub link login (no client ID provided).\n"));
+      }
+    }
+  }
 
-  if (openaiApiKey || anthropicApiKey || copilotApiKey) {
+  const githubModelsApiUrl = await promptOptional("GitHub Models API URL (optional, default: https://models.github.ai/inference)");
+
+  if (openaiApiKey || anthropicApiKey || githubCopilotToken) {
     const providers = [
       openaiApiKey ? "OpenAI" : null,
       anthropicApiKey ? "Anthropic" : null,
-      copilotApiKey ? "GitHub Copilot" : null,
+      githubCopilotToken ? "GitHub Models" : null,
     ].filter(Boolean).join(", ");
     console.log(chalk.green(`  Provider keys saved: ${providers}\n`));
   } else {
@@ -153,8 +175,8 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
     apiKey,
     openaiApiKey: openaiApiKey || undefined,
     anthropicApiKey: anthropicApiKey || undefined,
-    copilotApiKey: copilotApiKey || undefined,
-    copilotApiUrl: copilotApiUrl || undefined,
+    githubCopilotToken: githubCopilotToken || undefined,
+    githubModelsApiUrl: githubModelsApiUrl || undefined,
     treasuryPolicy,
   });
 
