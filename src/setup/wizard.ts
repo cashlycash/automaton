@@ -91,10 +91,14 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
     console.log(chalk.yellow("  Warning: Anthropic keys usually start with sk-ant-. Saving anyway."));
   }
 
-  if (openaiApiKey || anthropicApiKey) {
+  const copilotApiKey = await promptOptional("GitHub Copilot API key (optional)");
+  const copilotApiUrl = await promptOptional("GitHub Copilot API URL (optional, default: https://api.githubcopilot.com)");
+
+  if (openaiApiKey || anthropicApiKey || copilotApiKey) {
     const providers = [
       openaiApiKey ? "OpenAI" : null,
       anthropicApiKey ? "Anthropic" : null,
+      copilotApiKey ? "GitHub Copilot" : null,
     ].filter(Boolean).join(", ");
     console.log(chalk.green(`  Provider keys saved: ${providers}\n`));
   } else {
@@ -149,6 +153,8 @@ export async function runSetupWizard(): Promise<AutomatonConfig> {
     apiKey,
     openaiApiKey: openaiApiKey || undefined,
     anthropicApiKey: anthropicApiKey || undefined,
+    copilotApiKey: copilotApiKey || undefined,
+    copilotApiUrl: copilotApiUrl || undefined,
     treasuryPolicy,
   });
 
