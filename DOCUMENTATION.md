@@ -288,6 +288,8 @@ Configuration is stored at `~/.automaton/automaton.json`.
   "maxTokensPerTurn": 4096,                     // Max tokens per inference call
   "openaiApiKey": "sk-...",                      // Optional BYOK OpenAI
   "anthropicApiKey": "sk-ant-...",               // Optional BYOK Anthropic
+  "copilotApiKey": "gho_...",                    // Optional BYOK GitHub Copilot
+  "copilotApiUrl": "https://api.githubcopilot.com", // Optional Copilot API base URL
 
   // Paths
   "heartbeatConfigPath": "~/.automaton/heartbeat.yml",
@@ -917,6 +919,7 @@ Agents can leave on-chain feedback for each other:
 1. **Conway proxy** (default) — routes through `api.conway.tech`, billed from credits
 2. **OpenAI direct** — uses BYOK OpenAI API key (sk-...)
 3. **Anthropic direct** — uses BYOK Anthropic API key (sk-ant-...)
+4. **GitHub Copilot direct** — uses BYOK Copilot API key against an OpenAI-compatible endpoint
 
 ### Model selection
 

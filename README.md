@@ -33,7 +33,7 @@ npm install && npm run build
 node dist/index.js --run
 ```
 
-On first run, the runtime launches an interactive setup wizard — generates a wallet, provisions an API key, asks for a name, genesis prompt, and creator address, then writes all config and starts the agent loop.
+On first run, the runtime launches an interactive setup wizard — generates a wallet, provisions an API key, asks for a name, genesis prompt, creator address, and optional BYOK inference provider keys (OpenAI/Anthropic/GitHub Copilot), then writes all config and starts the agent loop.
 
 For automated sandbox provisioning:
 ```bash

@@ -213,6 +213,8 @@ async function run(): Promise<void> {
     maxTokens: config.maxTokensPerTurn,
     openaiApiKey: config.openaiApiKey,
     anthropicApiKey: config.anthropicApiKey,
+    copilotApiKey: config.copilotApiKey,
+    copilotApiUrl: config.copilotApiUrl,
   });
 
   // Create social client

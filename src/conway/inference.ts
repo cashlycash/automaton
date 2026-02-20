@@ -26,14 +26,16 @@ interface InferenceClientOptions {
   lowComputeModel?: string;
   openaiApiKey?: string;
   anthropicApiKey?: string;
+  copilotApiKey?: string;
+  copilotApiUrl?: string;
 }
 
-type InferenceBackend = "conway" | "openai" | "anthropic";
+type InferenceBackend = "conway" | "openai" | "anthropic" | "copilot";
 
 export function createInferenceClient(
   options: InferenceClientOptions,
 ): InferenceClient {
-  const { apiUrl, apiKey, openaiApiKey, anthropicApiKey } = options;
+  const { apiUrl, apiKey, openaiApiKey, anthropicApiKey, copilotApiKey, copilotApiUrl } = options;
   const httpClient = new ResilientHttpClient({
     baseTimeout: INFERENCE_TIMEOUT_MS,
     retryableStatuses: [429, 500, 502, 503, 504],
@@ -76,6 +78,7 @@ export function createInferenceClient(
     const backend = resolveInferenceBackend(model, {
       openaiApiKey,
       anthropicApiKey,
+      copilotApiKey,
     });
 
     if (backend === "anthropic") {
@@ -91,9 +94,17 @@ export function createInferenceClient(
     }
 
     const openAiLikeApiUrl =
-      backend === "openai" ? "https://api.openai.com" : apiUrl;
+      backend === "openai"
+        ? "https://api.openai.com"
+        : backend === "copilot"
+          ? (copilotApiUrl || "https://api.githubcopilot.com")
+          : apiUrl;
     const openAiLikeApiKey =
-      backend === "openai" ? (openaiApiKey as string) : apiKey;
+      backend === "openai"
+        ? (openaiApiKey as string)
+        : backend === "copilot"
+          ? (copilotApiKey as string)
+          : apiKey;
 
     return chatViaOpenAiCompatible({
       model,
@@ -155,6 +166,7 @@ function resolveInferenceBackend(
   keys: {
     openaiApiKey?: string;
     anthropicApiKey?: string;
+    copilotApiKey?: string;
   },
 ): InferenceBackend {
   // Anthropic models: claude-*
@@ -165,6 +177,10 @@ function resolveInferenceBackend(
   if (keys.openaiApiKey && /^(gpt|o[1-9]|chatgpt)/i.test(model)) {
     return "openai";
   }
+  // GitHub Copilot models exposed via OpenAI-compatible APIs
+  if (keys.copilotApiKey && /^(gpt|o[1-9]|chatgpt|claude|gemini)/i.test(model)) {
+    return "copilot";
+  }
   // Default: Conway proxy (handles all models including unknown ones)
   return "conway";
 }
@@ -174,7 +190,7 @@ async function chatViaOpenAiCompatible(params: {
   body: Record<string, unknown>;
   apiUrl: string;
   apiKey: string;
-  backend: "conway" | "openai";
+  backend: "conway" | "openai" | "copilot";
   httpClient: ResilientHttpClient;
 }): Promise<InferenceResponse> {
   const resp = await params.httpClient.request(`${params.apiUrl}/v1/chat/completions`, {
@@ -182,7 +198,7 @@ async function chatViaOpenAiCompatible(params: {
     headers: {
       "Content-Type": "application/json",
       Authorization:
-        params.backend === "openai"
+        params.backend === "openai" || params.backend === "copilot"
           ? `Bearer ${params.apiKey}`
           : params.apiKey,
     },
