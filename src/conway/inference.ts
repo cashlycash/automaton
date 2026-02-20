@@ -188,6 +188,10 @@ function resolveInferenceBackend(
   if (keys.openaiApiKey && /^(gpt|o[1-9]|chatgpt)/i.test(model)) {
     return "openai";
   }
+  // GitHub Copilot models exposed via OpenAI-compatible APIs
+  if (keys.copilotApiKey && /^(gpt|o[1-9]|chatgpt|claude|gemini)/i.test(model)) {
+    return "copilot";
+  }
   // Default: Conway proxy (handles all models including unknown ones)
   return "conway";
 }
