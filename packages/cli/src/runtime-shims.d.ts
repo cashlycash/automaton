@@ -10,6 +10,8 @@ declare module "@conway/automaton/config.js" {
     conwayApiKey: string;
     openaiApiKey?: string;
     anthropicApiKey?: string;
+    githubCopilotToken?: string;
+    githubModelsApiUrl?: string;
     socialRelayUrl?: string;
   }
 

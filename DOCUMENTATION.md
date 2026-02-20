@@ -62,7 +62,7 @@ pnpm build
 node dist/index.js --run
 ```
 
-On first run, the interactive setup wizard walks you through wallet generation, API key provisioning, naming, genesis prompt, and financial safety configuration.
+On first run, the interactive setup wizard walks you through wallet generation, API key provisioning, naming, genesis prompt, provider credentials, and financial safety configuration. For GitHub Models, setup supports a browser login link (GitHub OAuth device flow) if you provide an OAuth App client ID.
 
 ### Prerequisites
 
@@ -288,6 +288,8 @@ Configuration is stored at `~/.automaton/automaton.json`.
   "maxTokensPerTurn": 4096,                     // Max tokens per inference call
   "openaiApiKey": "sk-...",                      // Optional BYOK OpenAI
   "anthropicApiKey": "sk-ant-...",               // Optional BYOK Anthropic
+  "githubCopilotToken": "ghp_...",               // Optional token for GitHub Models (Copilot/GitHub access token)
+  "githubModelsApiUrl": "https://models.github.ai/inference", // Optional GitHub Models base URL
 
   // Paths
   "heartbeatConfigPath": "~/.automaton/heartbeat.yml",
@@ -917,6 +919,7 @@ Agents can leave on-chain feedback for each other:
 1. **Conway proxy** (default) — routes through `api.conway.tech`, billed from credits
 2. **OpenAI direct** — uses BYOK OpenAI API key (sk-...)
 3. **Anthropic direct** — uses BYOK Anthropic API key (sk-ant-...)
+4. **GitHub Models** — uses GitHub token via OpenAI-compatible API (`github/<model>` or `copilot/<model>`)
 
 ### Model selection
 

@@ -42,6 +42,8 @@ export interface AutomatonConfig {
   conwayApiKey: string;
   openaiApiKey?: string;
   anthropicApiKey?: string;
+  githubCopilotToken?: string;
+  githubModelsApiUrl?: string;
   inferenceModel: string;
   maxTokensPerTurn: number;
   heartbeatConfigPath: string;
@@ -71,6 +73,7 @@ export const DEFAULT_CONFIG: Partial<AutomatonConfig> = {
   skillsDir: "~/.automaton/skills",
   maxChildren: 3,
   socialRelayUrl: "https://social.conway.tech",
+  githubModelsApiUrl: "https://models.github.ai/inference",
 };
 
 // ─── Agent State ─────────────────────────────────────────────────

@@ -26,14 +26,16 @@ interface InferenceClientOptions {
   lowComputeModel?: string;
   openaiApiKey?: string;
   anthropicApiKey?: string;
+  githubCopilotToken?: string;
+  githubModelsApiUrl?: string;
 }
 
-type InferenceBackend = "conway" | "openai" | "anthropic";
+type InferenceBackend = "conway" | "openai" | "anthropic" | "github";
 
 export function createInferenceClient(
   options: InferenceClientOptions,
 ): InferenceClient {
-  const { apiUrl, apiKey, openaiApiKey, anthropicApiKey } = options;
+  const { apiUrl, apiKey, openaiApiKey, anthropicApiKey, githubCopilotToken, githubModelsApiUrl } = options;
   const httpClient = new ResilientHttpClient({
     baseTimeout: INFERENCE_TIMEOUT_MS,
     retryableStatuses: [429, 500, 502, 503, 504],
@@ -45,8 +47,15 @@ export function createInferenceClient(
     messages: ChatMessage[],
     opts?: InferenceOptions,
   ): Promise<InferenceResponse> => {
-    const model = opts?.model || currentModel;
+    const requestedModel = opts?.model || currentModel;
     const tools = opts?.tools;
+
+    const backend = resolveInferenceBackend(requestedModel, {
+      openaiApiKey,
+      anthropicApiKey,
+      githubCopilotToken,
+    });
+    const model = normalizeModelForBackend(requestedModel, backend);
 
     // Newer models (o-series, gpt-5.x, gpt-4.1) require max_completion_tokens
     const usesCompletionTokens = /^(o[1-9]|gpt-5|gpt-4\.1)/.test(model);
@@ -73,11 +82,6 @@ export function createInferenceClient(
       body.tool_choice = "auto";
     }
 
-    const backend = resolveInferenceBackend(model, {
-      openaiApiKey,
-      anthropicApiKey,
-    });
-
     if (backend === "anthropic") {
       return chatViaAnthropic({
         model,
@@ -91,14 +95,25 @@ export function createInferenceClient(
     }
 
     const openAiLikeApiUrl =
-      backend === "openai" ? "https://api.openai.com" : apiUrl;
+      backend === "openai"
+        ? "https://api.openai.com"
+        : backend === "github"
+          ? (githubModelsApiUrl || "https://models.github.ai/inference")
+          : apiUrl;
     const openAiLikeApiKey =
-      backend === "openai" ? (openaiApiKey as string) : apiKey;
+      backend === "openai"
+        ? (openaiApiKey as string)
+        : backend === "github"
+          ? (githubCopilotToken as string)
+          : apiKey;
+    const requestPath =
+      backend === "github" ? "/chat/completions" : "/v1/chat/completions";
 
     return chatViaOpenAiCompatible({
       model,
       body,
       apiUrl: openAiLikeApiUrl,
+      requestPath,
       apiKey: openAiLikeApiKey,
       backend,
       httpClient,
@@ -155,11 +170,19 @@ function resolveInferenceBackend(
   keys: {
     openaiApiKey?: string;
     anthropicApiKey?: string;
+    githubCopilotToken?: string;
   },
 ): InferenceBackend {
   // Anthropic models: claude-*
   if (keys.anthropicApiKey && /^claude/i.test(model)) {
     return "anthropic";
+  }
+  // Explicit GitHub Models/Copilot route: github/<model> or copilot/<model>
+  if (/^(github|copilot)\//i.test(model)) {
+    if (!keys.githubCopilotToken) {
+      throw new Error("Model requests GitHub backend (github/<model> or copilot/<model>) but no githubCopilotToken is configured");
+    }
+    return "github";
   }
   // OpenAI models: gpt-*, o[1-9]*, chatgpt-*
   if (keys.openaiApiKey && /^(gpt|o[1-9]|chatgpt)/i.test(model)) {
@@ -169,20 +192,28 @@ function resolveInferenceBackend(
   return "conway";
 }
 
+function normalizeModelForBackend(model: string, backend: InferenceBackend): string {
+  if (backend === "github") {
+    return model.replace(/^(github|copilot)\//i, "");
+  }
+  return model;
+}
+
 async function chatViaOpenAiCompatible(params: {
   model: string;
   body: Record<string, unknown>;
   apiUrl: string;
+  requestPath: string;
   apiKey: string;
-  backend: "conway" | "openai";
+  backend: "conway" | "openai" | "github";
   httpClient: ResilientHttpClient;
 }): Promise<InferenceResponse> {
-  const resp = await params.httpClient.request(`${params.apiUrl}/v1/chat/completions`, {
+  const resp = await params.httpClient.request(`${params.apiUrl}${params.requestPath}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization:
-        params.backend === "openai"
+        params.backend === "openai" || params.backend === "github"
           ? `Bearer ${params.apiKey}`
           : params.apiKey,
     },
